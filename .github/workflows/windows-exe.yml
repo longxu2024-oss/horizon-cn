@@ -1,0 +1,57 @@
+name: windows-exe
+# 只在 GitHub 的 Windows 运行器上把启动器编译成 EXE，并把产物挂到一个 Release 上，方便直接下载。
+# 与仓库自带的 launcher.yml 不同：这里只构建 Windows x64、不跑完整测试矩阵、不发布正式版本。
+on:
+  push:
+    branches: [build-windows-exe]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 240
+    defaults:
+      run:
+        working-directory: launcher
+        shell: bash
+    env:
+      # 不用仓库 .cargo/config.toml 里的 -Zthreads（RUSTC_BOOTSTRAP 的实验参数），
+      # 让这一步和一个普通的稳定版构建完全一样。
+      RUSTFLAGS: ""
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: 缓存编译产物
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: launcher
+
+      - name: 编译
+        run: cargo build --release --locked
+
+      - name: 收集产物
+        run: |
+          mkdir -p ../windows-exe
+          cp target/release/horizon-launcher.exe ../windows-exe/
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: horizon-launcher-windows-x64
+          path: windows-exe/
+
+      - name: 挂到 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: windows-exe-${{ github.run_number }}
+          name: Horizon 启动器 Windows EXE #${{ github.run_number }}
+          body: 由提交 `${{ github.sha }}` 构建的 Windows x64 启动器。
+          files: windows-exe/horizon-launcher.exe
+          prerelease: true

@@ -187,8 +187,9 @@ impl Launcher {
                 shell::text(theme::night::UI, shell::c(n.ink_soft)).child(tr(what).to_string()),
             )),
             Shown::Error(e) => body.child(
-                raised()
-                    .child(shell::text(theme::night::UI, shell::c(n.danger)).child(e.to_string())),
+                raised().child(
+                    shell::text(theme::night::UI, shell::c(n.danger)).child(tr(e).to_string()),
+                ),
             ),
             Shown::Idle => body,
         };
@@ -421,7 +422,7 @@ impl Launcher {
                 panel().child(
                     ui::text(14., FontWeight::NORMAL, ink::FULL)
                         .text_color(ui::color(horizon_theme::glass::DANGER))
-                        .child(e.to_string()),
+                        .child(tr(e).to_string()),
                 ),
             ),
             Shown::Idle => card,

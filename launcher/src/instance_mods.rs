@@ -358,6 +358,45 @@ fn switch_jar(home: &Path, file: &str, on: bool) -> Result<(), String> {
     horizon_launcher::browser::java_instance::switch_jar(home, file, on)
 }
 
+/// 崩溃分析点名了哪些模组：把 `mods/` 里对得上的 jar 关掉（改名 `.disabled`），返回文件名。
+///
+/// 报告里可能给的是 jar 文件名（`examplemod-1.2.jar`），也可能只是模组 id（`examplemod`）：
+/// 文件名完全一致，或 id 至少 4 个字符且包含在文件名里，都算对得上；只动目录里真实存在的
+/// 文件，且只动对得上的那些，别把无关的模组一起关掉。
+pub(super) fn disable_suspects(home: &Path, suspects: &[String]) -> Result<Vec<String>, String> {
+    let wanted: Vec<String> = suspects
+        .iter()
+        .map(|name| {
+            let name = name.trim();
+            name.strip_suffix(".jar").unwrap_or(name).to_lowercase()
+        })
+        .filter(|name| !name.is_empty())
+        .collect();
+    if wanted.is_empty() {
+        return Ok(Vec::new());
+    }
+    let Ok(entries) = std::fs::read_dir(home.join("mods")) else {
+        return Ok(Vec::new());
+    };
+    let mut disabled = Vec::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let Some(jar) = name.strip_suffix(".jar") else {
+            continue;
+        };
+        let jar = jar.to_lowercase();
+        let matched = wanted.iter().any(|want| {
+            jar == *want || (want.chars().count() >= 4 && jar.contains(want.as_str()))
+        });
+        if !matched {
+            continue;
+        }
+        switch_jar(home, &format!("mods/{name}"), false)?;
+        disabled.push(name);
+    }
+    Ok(disabled)
+}
+
 impl Launcher {
     pub(super) fn instance_mods_changed(&mut self) {
         self.instance_mods.invalidate();
@@ -1447,6 +1486,36 @@ mod tests {
         assert_eq!(seen, [("alpha-2.0", false), ("zeta-1.0", true)]);
         switch_jar(&home, "mods/alpha-2.0.jar", true).unwrap();
         assert!(read(&home, true).iter().all(|r| r.on));
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn crash_suspects_are_switched_off_by_file_name_or_mod_id() {
+        let home = std::env::temp_dir().join(format!(
+            "horizon-disable-suspects-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&home);
+        let mods = home.join("mods");
+        std::fs::create_dir_all(&mods).unwrap();
+        for name in [
+            "examplemod-1.2.jar",
+            "sodium-0.5.jar",
+            "unrelated-1.0.jar",
+        ] {
+            std::fs::write(mods.join(name), b"not a zip").unwrap();
+        }
+        let disabled = disable_suspects(
+            &home,
+            &["examplemod".to_string(), "sodium-0.5.jar".to_string()],
+        )
+        .unwrap();
+        assert_eq!(disabled.len(), 2);
+        assert!(disabled.contains(&"examplemod-1.2.jar".to_string()));
+        assert!(disabled.contains(&"sodium-0.5.jar".to_string()));
+        assert!(mods.join("examplemod-1.2.jar.disabled").is_file());
+        assert!(mods.join("sodium-0.5.jar.disabled").is_file());
+        assert!(mods.join("unrelated-1.0.jar").is_file());
         let _ = std::fs::remove_dir_all(&home);
     }
 }

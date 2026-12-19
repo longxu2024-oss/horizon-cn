@@ -4,6 +4,7 @@ pub mod agents;
 pub mod backend;
 pub mod browser;
 pub mod build_import;
+pub mod crash_analysis;
 pub mod data_location;
 pub mod datapacks;
 pub mod desktop;
@@ -17,6 +18,7 @@ pub mod effects;
 pub mod export;
 #[cfg(unix)]
 pub mod game_app;
+pub mod game_language;
 pub mod game_log;
 pub mod game_shader_api;
 pub mod github_mods;

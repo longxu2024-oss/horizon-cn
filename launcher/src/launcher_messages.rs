@@ -587,10 +587,23 @@ impl Launcher {
                                 }
                                 self.client_error = Some(format_start_crash_action(action, &home));
                             } else if error.is_some() || report.is_some() {
-                                let summary = report
+                                let report_text = report
                                     .as_ref()
-                                    .and_then(|p| std::fs::read_to_string(p).ok())
-                                    .and_then(|text| backend::crash_summary(&text))
+                                    .and_then(|p| std::fs::read_to_string(p).ok());
+                                // 像热门启动器那样先给结论：原因和报告点名的模组。
+                                let log: Vec<String> =
+                                    self.prepare_log.iter().cloned().collect();
+                                let found = report_text.as_deref().and_then(|text| {
+                                    horizon_launcher::crash_analysis::diagnose(text, &log)
+                                });
+                                let diagnosis = found
+                                    .as_ref()
+                                    .map(|found| found.lines())
+                                    .unwrap_or_default();
+                                let suspects = found.map(|found| found.mods).unwrap_or_default();
+                                let summary = report_text
+                                    .as_deref()
+                                    .and_then(backend::crash_summary)
                                     .or_else(|| {
                                         let tail = self
                                             .prepare_log
@@ -607,6 +620,8 @@ impl Launcher {
                                 self.crash = Some(Crash {
                                     report,
                                     summary,
+                                    diagnosis,
+                                    suspects,
                                     copied: false,
                                     leases_refused,
                                 });

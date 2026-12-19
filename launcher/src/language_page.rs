@@ -119,6 +119,10 @@ impl Launcher {
                 .top(px(theme::CONTROL + 4.))
                 .right_0()
                 .w(px(220.))
+                // 87 种语言排下来会高过屏幕：限高并滚动，和玻璃外观的列表一样。
+                .max_h(px(360.))
+                .overflow_y_scroll()
+                .on_scroll(|_, _, cx| cx.stop_propagation())
                 .p(px(6.))
                 .border_2()
                 .border_color(t.outline)

@@ -32,7 +32,7 @@ impl Launcher {
             },
             |i| i.name.as_str(),
         );
-        let mut what = vec![format!("Minecraft: Java Edition {game}")];
+        let mut what = vec![trf("Minecraft: Java Edition {game}", &[("game", game)])];
         if !tag.is_empty() {
             what.push(format!(
                 "Horizon {}",

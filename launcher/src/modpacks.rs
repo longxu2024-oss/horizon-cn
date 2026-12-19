@@ -571,6 +571,10 @@ pub fn apply_profile(cmd: &mut Command, work: &Path) -> Result<(), String> {
     if !options.exists() && own.is_file() {
         let _ = fs::copy(own, &options);
     }
+    // 启动器是中文时，整合包里的游戏也默认中文。
+    if let Err(e) = crate::game_language::ensure(&home) {
+        eprintln!("{e}");
+    }
     cmd.current_dir(&home).env("HORIZON_HOME", &home);
     for m in mods {
         cmd.arg("--dev-mod").arg(m);

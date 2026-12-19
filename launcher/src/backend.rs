@@ -2269,13 +2269,17 @@ pub fn java_game(
     };
     let vanilla = crate::java_launch::read(&file(&game.minecraft)?)?;
     let need = crate::java::Need::of(&crate::java_launch::resolve(vanilla, &minecraft)?);
-    let found = crate::java::pick(
+    // 实例自己指定的 Java 不可用或版本不符时不中断启动：换一个合适的，没有再下载 Mojang 的。
+    let picked = crate::java::pick_for_launch(
         &need,
         game.home.as_deref(),
         &crate::java::mojang_runtimes(&crate::java::runtimes_dir()),
         &crate::java::installed(),
-    )?;
-    let runtime = match found {
+    );
+    for note in &picked.notes {
+        log(note.clone());
+    }
+    let runtime = match picked.runtime {
         Some(runtime) => runtime,
         None => {
             log(format!("Downloading Java {} from Mojang", need.major));
@@ -2302,6 +2306,10 @@ pub fn java_game(
         crate::java_launch::resolve(crate::java_launch::read(&file(&start)?)?, &minecraft)?;
     let jvm_args = split_args(&game.jvm_args);
     fs::create_dir_all(&instance.home).map_err(|e| format!("{}: {e}", instance.home.display()))?;
+    // 启动器是中文时，游戏界面也默认中文（玩家在游戏里改过就保留他的选择）。
+    if let Err(e) = crate::game_language::ensure(&instance.home) {
+        log(e);
+    }
     crate::java_launch::command(
         &version,
         &crate::java_launch::Launch {

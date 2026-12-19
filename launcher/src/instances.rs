@@ -1342,7 +1342,13 @@ pub fn play_time(played: Duration) -> String {
 pub fn apply(cmd: &mut Command, instance: &Instance) -> Result<(), String> {
     instance.horizon()?;
     match instance.kind {
-        Kind::Default => return Ok(()),
+        Kind::Default => {
+            // 默认游戏目录：启动器是中文时，游戏界面也默认中文。
+            if let Err(e) = crate::game_language::ensure(&backend::game_home()) {
+                eprintln!("{e}");
+            }
+            return Ok(());
+        }
         Kind::Own => {
             fs::create_dir_all(&instance.home)
                 .map_err(|e| format!("{}: {e}", instance.home.display()))?;
@@ -1351,7 +1357,16 @@ pub fn apply(cmd: &mut Command, instance: &Instance) -> Result<(), String> {
         }
         Kind::Port | Kind::Pack => modpacks::apply_profile(cmd, &instance.work)?,
     }
-    follow_player(&backend::game_home(), &instance.home);
+    let game_home = backend::game_home();
+    follow_player(&game_home, &instance.home);
+    // 启动器是中文时，游戏界面也默认中文；玩家自己选过语言就保留。
+    let home = match instance.kind {
+        Kind::Own => &instance.home,
+        _ => &game_home,
+    };
+    if let Err(e) = crate::game_language::ensure(home) {
+        eprintln!("{e}");
+    }
     Ok(())
 }
 

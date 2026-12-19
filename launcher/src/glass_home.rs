@@ -129,7 +129,7 @@ impl Launcher {
             .children(
                 self.client_error
                     .clone()
-                    .map(|error| play_notice(error).mt(px(12.))),
+                    .map(|error| play_notice(tr(&error).to_string()).mt(px(12.))),
             )
     }
 

@@ -193,6 +193,10 @@ struct Crash {
     report: Option<std::path::PathBuf>,
     /// One line on what went wrong: the report's error, else how the process ended.
     summary: String,
+    /// 崩溃报告分析给出的原因与建议（`crash_analysis`）：空表示报告里没有可认的标记。
+    diagnosis: Vec<String>,
+    /// 分析点名的模组：崩溃卡片上的“禁用疑似模组”按它去找 `mods/` 里的文件。
+    suspects: Vec<String>,
     copied: bool,
     /// The game refused its folder leases before it started (exit 78): no game log exists.
     leases_refused: bool,

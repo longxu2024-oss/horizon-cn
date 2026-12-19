@@ -445,7 +445,11 @@ impl Launcher {
             page.child(self.home_tabs(rows, cx))
         };
         if !t.glass {
-            page = page.children(self.client_error.clone().map(|error| notice(error, &t)));
+            page = page.children(
+            self.client_error
+                .clone()
+                .map(|error| notice(tr(&error).to_string(), &t)),
+        );
         }
         page
     }
@@ -686,6 +690,47 @@ impl Launcher {
                     .on_click(move |_, _, cx| cx.open_url(&discord)),
             );
         }
+        // 崩溃分析点名了模组时，给一键关掉它们的按钮：改个名再启动，比逐项排查快。
+        if !crash.suspects.is_empty() {
+            actions = actions.child(
+                button(
+                    "crash-disable-mods",
+                    tr("Disable suspected mods"),
+                    Kind::Secondary,
+                    &t,
+                )
+                .bg(t.plate)
+                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                    let home = this
+                        .client_home
+                        .clone()
+                        .unwrap_or_else(backend::game_home);
+                    let suspects = this
+                        .crash
+                        .as_ref()
+                        .map(|crash| crash.suspects.clone())
+                        .unwrap_or_default();
+                    match crate::instance_mods::disable_suspects(&home, &suspects) {
+                        Ok(done) if !done.is_empty() => {
+                            crate::glass_toast::say(trf(
+                                "Disabled {count} mod file(s): {mods}",
+                                &[
+                                    ("count", &done.len().to_string()),
+                                    ("mods", &done.join(", ")),
+                                ],
+                            ));
+                            this.instance_mods_changed();
+                        }
+                        Ok(_) => crate::glass_toast::say(tr(
+                            "No matching mod file was found in this instance.",
+                        )),
+                        Err(e) => crate::glass_toast::say(e),
+                    }
+                    this.crash = None;
+                    cx.notify();
+                })),
+            );
+        }
         actions = actions.child(
             button("crash-dismiss", tr("Dismiss"), Kind::Ghost, &t).on_click(cx.listener(
                 |this, _: &ClickEvent, _, cx| {
@@ -712,6 +757,23 @@ impl Launcher {
             );
         if !crash.summary.is_empty() {
             body = body.child(div().text_color(t.ink_soft).child(crash.summary));
+        }
+        // 崩溃分析的结论：最可能的原因和点名的模组，放在摘要下面。
+        if !crash.diagnosis.is_empty() {
+            body = body.child(
+                text(theme::CAPTION)
+                    .mt(px(4.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(t.ink_soft)
+                    .child(tr("What likely went wrong")),
+            );
+            for line in &crash.diagnosis {
+                body = body.child(
+                    text(theme::CAPTION)
+                        .text_color(t.ink_soft)
+                        .child(line.clone()),
+                );
+            }
         }
         if let Some(report) = &crash.report {
             body = body.child(

@@ -110,8 +110,8 @@ impl Launcher {
         }
         let panel = self.export.as_ref()?;
         let formats = [
-            (Format::Mrpack, "For Modrinth (.mrpack)"),
-            (Format::Zip, "Plain zip (.zip)"),
+            (Format::Mrpack, tr("For Modrinth (.mrpack)")),
+            (Format::Zip, tr("Plain zip (.zip)")),
         ];
         let mut pick = div().flex().items_center().gap(px(6.));
         for (format, label) in formats {

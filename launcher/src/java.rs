@@ -250,6 +250,59 @@ pub fn pick(
         .cloned())
 }
 
+/// 一次启动该用的 Java：实例自己指定且版本相符的那个，否则 Mojang 的或电脑上装着的同大版本；
+/// 都没有时 `runtime` 为 `None`，调用方下载 Mojang 的。`notes` 说明为什么没用实例指定的那个。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Picked {
+    pub runtime: Option<Runtime>,
+    pub notes: Vec<String>,
+}
+
+/// 启动前挑 Java：实例指定的是一个可用的、版本相符的 Java 就用它；指定的不可用或版本不符时
+/// 不中断启动，而是回退到合适的运行时（并说明做了什么），让游戏照样能开起来。
+pub fn pick_for_launch(
+    need: &Need,
+    chosen: Option<&Path>,
+    mojang: &[Runtime],
+    installed: &[Runtime],
+) -> Picked {
+    let matching = || {
+        mojang
+            .iter()
+            .chain(installed)
+            .find(|r| r.major == need.major)
+            .cloned()
+    };
+    let Some(home) = chosen else {
+        return Picked {
+            runtime: matching(),
+            notes: Vec::new(),
+        };
+    };
+    match runtime(home.to_path_buf(), Source::Installed) {
+        Some(found) if found.major == need.major => Picked {
+            runtime: Some(found),
+            notes: Vec::new(),
+        },
+        Some(found) => Picked {
+            runtime: matching(),
+            notes: vec![format!(
+                "{} is Java {}, but this Minecraft needs Java {}: using a matching runtime instead.",
+                found.home.display(),
+                found.major,
+                need.major
+            )],
+        },
+        None => Picked {
+            runtime: matching(),
+            notes: vec![format!(
+                "{} is not a Java home: using a matching runtime instead.",
+                home.display()
+            )],
+        },
+    }
+}
+
 /// Downloads Mojang's runtime for `need` into [`runtimes_dir`] (what is already there and whole
 /// is kept).
 pub fn install(need: &Need, log: &dyn Fn(String)) -> Result<Runtime, String> {

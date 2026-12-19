@@ -457,6 +457,10 @@ pub fn apply(cmd: &mut Command, work: &Path) -> Result<(), String> {
     if !options.exists() && own.is_file() {
         let _ = fs::copy(own, &options);
     }
+    // 启动器是中文时，整合包里的游戏也默认中文。
+    if let Err(e) = crate::game_language::ensure(&home) {
+        eprintln!("{e}");
+    }
     super::before_play(&home);
     cmd.current_dir(&home).env("HORIZON_HOME", &home);
     Ok(())

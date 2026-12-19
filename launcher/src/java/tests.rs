@@ -135,6 +135,37 @@ fn a_typed_java_is_a_major_or_a_component() {
 }
 
 #[test]
+fn a_launch_falls_back_to_a_matching_java_instead_of_failing() {
+    let dir = scratch("launch");
+    let rt = |name: &str, version: &str, source| {
+        runtime(fake_home(&dir.join(name), version), source).unwrap()
+    };
+    let mojang = [rt("m21", "21.0.5", Source::Mojang)];
+    // 版本不符：换成同大版本的 Mojang 运行时，并说明原因。
+    let wrong = rt("own17", "17.0.12", Source::Installed);
+    let picked = pick_for_launch(&need(21), Some(wrong.home.as_path()), &mojang, &[]);
+    assert_eq!(picked.runtime.unwrap().home, dir.join("m21"));
+    assert_eq!(picked.notes.len(), 1);
+    assert!(picked.notes[0].contains("needs Java 21"));
+    // 选中的文件夹不是 Java home：同样回退，而不是让启动失败。
+    let nothing = dir.join("nothing");
+    let picked = pick_for_launch(&need(21), Some(nothing.as_path()), &mojang, &[]);
+    assert_eq!(picked.runtime.unwrap().home, dir.join("m21"));
+    assert!(picked.notes[0].contains("is not a Java home"));
+    // 相符的实例 Java 仍然优先。
+    let own = rt("own21", "21.0.3", Source::Installed);
+    let picked = pick_for_launch(&need(21), Some(own.home.as_path()), &mojang, &[]);
+    assert_eq!(picked.runtime.unwrap().home, own.home);
+    assert!(picked.notes.is_empty());
+    // 什么都不合适：交给调用方下载。
+    assert_eq!(
+        pick_for_launch(&need(8), None, &mojang, &[]).runtime,
+        None
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn a_java_bin_on_the_path_names_the_home_above_it() {
     let dir = scratch("path");
     // A real home spells its program the way this OS starts one: java.exe on Windows.

@@ -1,3 +1,20 @@
+> ## 中文分支（horizon-cn）
+>
+> 这是基于上游 Horizon 源码的中文本地化分支：界面与游戏都默认中文，并按中文玩家的习惯补了一些启动器功能。上游项目见 [horizon-rust/horizon](https://github.com/horizon-rust/horizon)，官网 [playhorizon.dev](https://playhorizon.dev)。
+>
+> - **下载**：[Releases](https://github.com/longxu2024-oss/horizon-cn/releases) 里 `Windows EXE #N` 的附件 `horizon-launcher.exe`，由 GitHub Actions 在 `windows-latest` 上从源码构建。
+> - **本次改动**
+>   - 补齐启动器中文：实例卡片、编辑面板、导出格式、登录状态与错误提示等
+>   - 崩溃分析：从崩溃报告与启动日志指出最可能的原因和出问题的模组，并可一键禁用疑似模组
+>   - 自动 Java：实例指定的 Java 不可用或版本不符时自动回退，需要时下载 Mojang 运行时
+>   - 自动中文：启动器为中文时，游戏 `options.txt` 默认写入 `lang:zh_cn`（玩家在游戏里改过就保留）
+>   - 修复非玻璃外观的语言下拉菜单没有高度上限、会超出屏幕的问题
+> - **自行构建**：`cd launcher && cargo build --release`，Windows 产物在 `launcher/target/release/horizon-launcher.exe`；或直接运行 [`.github/workflows/windows-exe.yml`](.github/workflows/windows-exe.yml)。
+>
+> 以下为上游 README 原文。
+
+---
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/title-dark.png">

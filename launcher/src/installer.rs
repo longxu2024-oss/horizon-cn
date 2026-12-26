@@ -640,8 +640,13 @@ mod tests {
             PathBuf::from(r"C:\Games\horizonCE")
         );
         assert_eq!(
-            folder_for(Path::new(r"C:\Games\horizon launcher")),
-            PathBuf::from(r"C:\Games\horizon launcher")
+            folder_for(Path::new(r"C:\Games\horizonCE")),
+            PathBuf::from(r"C:\Games\horizonCE")
+        );
+        // 大小写不同也是同一个文件夹，不再套一层。
+        assert_eq!(
+            folder_for(Path::new(r"C:\Games\HORIZONCE")),
+            PathBuf::from(r"C:\Games\HORIZONCE")
         );
     }
 

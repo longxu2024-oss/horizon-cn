@@ -653,10 +653,6 @@ pub fn available(sources: &[&dyn ResourceSource]) -> Vec<LanguageInfo> {
             let Some(bytes) = source.read(path) else {
                 continue;
             };
-            log::warn!(
-                "Horizon: a language source answered {path} ({} bytes)",
-                bytes.len()
-            );
             let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
                 continue;
             };
@@ -678,11 +674,6 @@ pub fn available(sources: &[&dyn ResourceSource]) -> Vec<LanguageInfo> {
             }
         }
     }
-    log::warn!(
-        "Horizon: {} language(s) offered from {} source(s)",
-        found.len(),
-        sources.len()
-    );
     found.into_values().collect()
 }
 

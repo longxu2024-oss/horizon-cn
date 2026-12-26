@@ -29,7 +29,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: 编译游戏本体
-        run: cargo build --profile fast -p horizon-client --locked
+        run: cargo build --profile fast -p horizon-game --locked
 
       - name: 收集产物
         run: |

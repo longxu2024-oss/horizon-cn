@@ -55,7 +55,7 @@ pub fn ensure_in(home: &Path, language: Language) -> Result<bool, String> {
             Ok(false)
         }
         Some(value) => {
-            let ours = written.as_deref() == Some(value)
+            let ours = written.as_deref() == Some(value.as_str())
                 || (written.is_none() && value == GAME_DEFAULT);
             if !ours {
                 return Ok(false);

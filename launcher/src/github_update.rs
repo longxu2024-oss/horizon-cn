@@ -72,6 +72,19 @@ fn candidates(url: &str) -> impl Iterator<Item = String> + '_ {
         .chain(MIRRORS.iter().map(move |mirror| format!("{mirror}{url}")))
 }
 
+/// 只直连取一次，不走镜像；给别的模块当兜底用。
+pub(crate) fn direct_get(url: &str) -> Result<Vec<u8>, String> {
+    let mut body = Vec::new();
+    agent()
+        .get(url)
+        .call()
+        .map_err(|e| format!("{url}: {e}"))?
+        .into_reader()
+        .read_to_end(&mut body)
+        .map_err(|e| format!("{url}: {e}"))?;
+    Ok(body)
+}
+
 /// 先直连，再逐个镜像；返回第一个成功的响应体。
 fn get(url: &str) -> Result<Vec<u8>, String> {
     let mut last = String::new();

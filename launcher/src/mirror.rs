@@ -149,8 +149,13 @@ pub fn mirrored(url: &str) -> Option<String> {
         return Some(format!("{BMCLAPI}/mc/game/version_manifest_v2.json"));
     }
     // 版本文件：https://piston-meta.mojang.com/v1/packages/<sha1>/<version>.json
+    // 同一路径下的 `34.json` 是资产索引，BMCLAPI 没有对应的 `/version/34/json`（会 404），
+    // 所以只镜像名字不是纯数字的那些（版本号总带点字母或点）。
     if let Some(rest) = url.strip_prefix("https://piston-meta.mojang.com/v1/packages/") {
         let version = rest.rsplit('/').next()?.strip_suffix(".json")?;
+        if version.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
         return Some(format!("{BMCLAPI}/version/{version}/json"));
     }
     for (official, mirror) in [
@@ -207,6 +212,19 @@ mod tests {
             None
         );
         assert_eq!(mirrored("https://github.com/horizon-rust/horizon"), None);
+    }
+
+    #[test]
+    fn the_asset_index_is_never_sent_to_the_version_path() {
+        // 资产索引与版本文件同在一个路径下，但 BMCLAPI 的 `/version/34/json` 是 404：
+        // 镜像改写只能用在版本号上，纯数字的文件名要留给官方服务器。
+        assert_eq!(
+            mirrored(
+                "https://piston-meta.mojang.com/v1/packages/e787e8afd149a4cefa89d341b91f5aed8f5d93a0/34.json"
+            ),
+            None
+        );
+        assert!(mirrored("https://piston-meta.mojang.com/v1/packages/abc/1.21.4.json").is_some());
     }
 
     #[test]

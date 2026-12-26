@@ -943,13 +943,19 @@ fn min_launcher_in(value: Option<&serde_json::Value>) -> Option<String> {
     value?.as_str().and_then(crate::min_launcher::version_in)
 }
 
-/// The links the releases list carries, or the built-in ones without a list.
+/// The built-in links, plus the release list's `min_launcher` (the only thing horizonCE still
+/// takes from the network: an upstream `links.json` would bring back Discord, the sponsor and the
+/// official server this fork does not offer).
 pub fn links() -> Links {
-    release_list()
+    let mut links = Links::default();
+    if let Some(remote) = release_list()
         .ok()
         .and_then(|snapshot| snapshot.releases().ok().map(|r| r.links.clone()))
         .filter(serde_json::Value::is_object)
-        .map_or_else(Links::default, |links| Links::parse(&links.to_string()))
+    {
+        links.min_launcher = min_launcher_in(Some(&remote));
+    }
+    links
 }
 
 /// The launcher's data folder; `HORIZON_LAUNCHER_HOME` overrides it (for tests and scripts).
@@ -2057,14 +2063,13 @@ fn refill_own_store(tag: &str) {
 /// 准备好的版本缺少语言资源时（`assets/pack.mcmeta` 与 `assets/minecraft/lang/*.json`），从
 /// Mojang 自己的资产索引里只把语言文件下载到启动器自己的 Minecraft 文件夹，`complete_assets`
 /// 再从那里复制进版本。玩家的机器上没有 Minecraft 时，没人替它下载这些文件，游戏界面就只剩
-/// 客户端 jar 自带的英文，语言界面也只列得出英文——这里补上，一次启动只问一次。
+/// 客户端 jar 自带的英文，语言界面也只列得出英文——这里补上。每次启动都查一次，文件已经在就
+/// 什么都不做。
 fn refill_languages(tag: &str) {
-    static ASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     let resources = resources_at(&version_dir(tag));
     if !prepare::missing_extras(&resources)
         .iter()
         .any(|(kind, _)| *kind == "languages")
-        || ASKED.swap(true, std::sync::atomic::Ordering::Relaxed)
     {
         return;
     }
@@ -2074,17 +2079,26 @@ fn refill_languages(tag: &str) {
         return;
     };
     let own = data_dir().join("minecraft");
-    let fetch = crate::downloads::install_metadata;
     let cancel = std::sync::atomic::AtomicBool::new(false);
-    if let Err(e) = crate::mojang::download_languages(
-        &pins,
-        &own,
-        crate::mojang::JOBS,
-        &fetch,
-        &cancel,
-        &|line| eprintln!("{line}"),
-    ) {
+    let log = |line: String| eprintln!("{tag}: {line}");
+    // `get_bytes` 每次都用自己的取消标记：`install_metadata` 读的是 `mojang::CANCEL`，玩家在
+    // 之前的下载里点过取消，这个标记会一直是 true，语言文件就会一个都拿不到。镜像改写不了
+    // 资产索引（见 `mirror::mirrored`），拿不到时再直连一次。
+    let fetch = |url: &str| {
+        crate::downloads::get_bytes(url).or_else(|mirrored| {
+            crate::github_update::direct_get(url)
+                .map_err(|direct| format!("{mirrored}; then {direct}"))
+        })
+    };
+    if let Err(e) = crate::mojang::download_languages(&pins, &own, 8, &fetch, &cancel, &log) {
         eprintln!("{tag}: the languages were not downloaded: {e}");
+        return;
+    }
+    // 直接复制进这个版本的资源里，不等 `complete_assets`：它有自己的前置条件和「每个版本只试
+    // 一次」的锁，语言缺了却什么都不做时，这里至少还留得下一句日志。
+    let root = version_dir(tag);
+    if let Err(e) = prepare::languages(&root, Some(&own), &|line| eprintln!("{tag}: {line}")) {
+        eprintln!("{tag}: the languages were not copied in: {e}");
     }
 }
 

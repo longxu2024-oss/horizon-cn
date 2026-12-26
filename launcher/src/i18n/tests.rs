@@ -269,7 +269,7 @@ fn chinese_translations_are_complete() {
         "Ctrl K",
         "Esc",
         "Horizon",
-        "Horizon CN",
+        "horizonCE",
         "Iris",
         "Java Edition",
         "MangoHud",

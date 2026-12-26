@@ -1761,7 +1761,7 @@ impl SecretStore for SystemStore {
             let attributes = vec![("service", SERVICE), ("account", key)];
             keyring
                 .create_item(
-                    "Horizon CN: Minecraft account",
+                    "horizonCE: Minecraft account",
                     &attributes,
                     secret.as_bytes(),
                     true,

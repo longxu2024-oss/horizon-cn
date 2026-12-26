@@ -1,19 +1,62 @@
-> ## 中文分支（horizon-cn）
->
-> 这是基于上游 Horizon 源码的中文本地化分支：界面与游戏都默认中文，并按中文玩家的习惯补了一些启动器功能。上游项目见 [horizon-rust/horizon](https://github.com/horizon-rust/horizon)，官网 [playhorizon.dev](https://playhorizon.dev)。
->
-> - **下载**：[Releases](https://github.com/longxu2024-oss/horizon-cn/releases) 里 `Windows EXE #N` 的附件 `horizon-launcher.exe`，由 GitHub Actions 在 `windows-latest` 上从源码构建。
-> - **本次改动**
->   - 补齐启动器中文：实例卡片、编辑面板、导出格式、登录状态与错误提示等
->   - 崩溃分析：从崩溃报告与启动日志指出最可能的原因和出问题的模组，并可一键禁用疑似模组
->   - 自动 Java：实例指定的 Java 不可用或版本不符时自动回退，需要时下载 Mojang 运行时
->   - 自动中文：启动器为中文时，游戏 `options.txt` 默认写入 `lang:zh_cn`（玩家在游戏里改过就保留）
->   - 修复非玻璃外观的语言下拉菜单没有高度上限、会超出屏幕的问题
-> - **自行构建**：`cd launcher && cargo build --release`，Windows 产物在 `launcher/target/release/horizon-launcher.exe`；或直接运行 [`.github/workflows/windows-exe.yml`](.github/workflows/windows-exe.yml)。
->
-> 以下为上游 README 原文。
+# horizonCE
+
+<!-- horizonce-version: 1.0.0 -->
+
+<p align="center">
+  <b>Minecraft: Java Edition 启动器 · 中文本地化分支</b><br>
+  基于上游 <a href="https://github.com/horizon-rust/horizon">Horizon</a> 的 Rust 源码，界面与游戏默认中文。
+</p>
+
+<p align="center">
+  <a href="https://github.com/longxu2024-oss/horizon-cn/releases/latest">
+    <img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-horizonCE%20for%20Windows%20x64-2ea44f?style=for-the-badge&logo=windows&logoColor=white" alt="下载 horizonCE for Windows x64" height="56">
+  </a>
+</p>
+
+<p align="center">
+  <sub>点上面的按钮进 Releases，下载 <code>horizon-launcher.exe</code>，双击即可。启动器会自己看有没有新版本。</sub>
+</p>
+
+## 这是什么
+
+horizonCE 是 [Horizon](https://github.com/horizon-rust/horizon) 的中文分支：用 Rust 重写的 Minecraft: Java Edition 客户端，
+可以直接打开你现有的存档、连原版服务器。和上游相比，这个分支只做两件事——**把中文补齐**、**让启动器更好用**。
+
+- **默认中文**：启动器界面中文，游戏第一次启动也直接是中文（`options.txt` 写 `lang:zh_cn`，你在游戏里改过就保留你的选择）。
+- **语言资源自带**：机器上没装过 Minecraft 也不会只剩英文——启动器会自己从 Mojang 取语言文件，游戏里的语言列表有全部选项。
+- **崩溃分析**：从崩溃报告与启动日志指出最可能的原因和出问题的模组，可一键禁用疑似模组。
+- **自动 Java**：实例指定的 Java 不可用或版本不符时自动回退，需要时下载 Mojang 运行时。
+- **自己的更新**：启动时读本页顶部的版本号，比本机新就问你一句，同意后多线程分段从 GitHub 下载并替换自己
+  （带 gh-proxy 一类的 GitHub 加速镜像，国内也能拉得动）。
+- **没有社群与赞助入口**：官网按钮指向本仓库。
+
+## 你需要什么
+
+- **自己的一份 Minecraft: Java Edition**。horizonCE 不带任何 Mojang 的文件：它会从你买的那份游戏里生成，
+  所以先安装 26.3 并启动一次。
+- **Windows x64**（其他平台的构建沿用上游，见下方原文）。
+
+## 自己编译
+
+```sh
+cd launcher
+cargo build --release
+```
+
+Windows 产物在 `launcher/target/release/horizon-launcher.exe`。也可以用
+[`.github/workflows/windows-exe.yml`](.github/workflows/windows-exe.yml)：它在 GitHub 的 Windows 运行器上编译，
+把 EXE 挂到一个 Release 上，并让「最新版」指向它，本启动器的自动更新就是从这里下载的。
+
+## 发布新版本
+
+1. 改 `launcher/Cargo.toml` 的 `version`；
+2. 改本文件顶部的 `<!-- horizonce-version: X.Y.Z -->`（启动器读的就是这一行）；
+3. 推送到 `build-windows-exe` 分支，等 Actions 编译完。
 
 ---
+
+<details>
+<summary><b>上游 Horizon 的 README 原文（保留，用于致谢与许可证说明）</b></summary>
 
 <p align="center">
   <picture>
@@ -25,30 +68,6 @@
 <p align="center">
   <b>Minecraft 26.3, rewritten from scratch in Rust.</b><br>
   Play on existing worlds and servers.
-</p>
-
-<p align="center">
-  <a href="https://playhorizon.dev/download"><img src="docs/media/readme/download-button.png" alt="Download the Horizon launcher for Windows, macOS and Linux" width="400"></a><br>
-  <sub>You need your own copy of Minecraft: Java Edition. Download Horizon only from playhorizon.dev or this repository's <a href="https://github.com/horizon-rust/horizon/releases">Releases</a>. Other sources are not Horizon. See <a href="docs/security.md#official-download-sources">official download sources</a>.</sub>
-</p>
-
-<p align="center">
-  <a href="https://playhorizon.dev/docs/install"><b>Install guide</b></a> ·
-  <a href="https://playhorizon.dev/docs/"><b>Docs</b></a> ·
-  <a href="https://playhorizon.dev/mods"><b>Mods</b></a> ·
-  <a href="https://discord.gg/playhorizon"><b>Discord</b></a>
-</p>
-
-<p align="center">
-  <img src="docs/media/readme/hero-lookout.webp" alt="A player's view from a wooden lookout over a village: a friend in diamond armour sneaks at the edge while a creeper flashes white behind her, another friend rides a horse between the houses below, and forest, snowy peaks and the sea run to the horizon" width="100%">
-</p>
-
-<p align="center">
-  <img src="docs/media/readme/signs.webp" alt="Three wooden signs: 3.5x faster start than modded Java, 38 percent more FPS than Java with Sodium, and a mod API to port your mods to Rust" width="100%">
-</p>
-
-<p align="center">
-  <sub>*Against Java Edition with Sodium, Lithium, FerriteCore and ImmediatelyFast on a Ryzen 7 9800X3D with an RTX 5080. More computers on the <a href="https://playhorizon.dev/benchmarks">benchmarks page</a>.</sub>
 </p>
 
 <h2 align="center">What you get</h2>
@@ -66,44 +85,19 @@
 
 <h2 align="center">Made by the Horizon Team</h2>
 
-<table align="center">
-  <tr>
-    <td align="center" width="140"><a href="https://github.com/kacpherek"><img src="https://github.com/kacpherek.png?size=160" width="80" alt="Kacper"><br><b>Kacper</b></a></td>
-    <td align="center" width="140"><a href="https://github.com/Online5277"><img src="https://github.com/Online5277.png?size=160" width="80" alt="Cosmic"><br><b>Cosmic</b></a></td>
-    <td align="center" width="140"><a href="https://github.com/levzzz5154"><img src="https://github.com/levzzz5154.png?size=160" width="80" alt="levzzz"><br><b>levzzz</b></a></td>
-    <td align="center" width="140"><a href="https://github.com/rdbtCVS"><img src="https://github.com/rdbtCVS.png?size=160" width="80" alt="rdbt"><br><b>rdbt</b></a></td>
-    <td align="center" width="140"><a href="https://github.com/dezer-x"><img src="https://github.com/dezer-x.png?size=160" width="80" alt="Anthony S"><br><b>Anthony S</b></a></td>
-    <td align="center" width="140"><a href="https://github.com/NikitaMGrimm"><img src="https://github.com/NikitaMGrimm.png?size=160" width="80" alt="Nikita"><br><b>Nikita</b></a></td>
-    <td align="center" width="140"><a href="https://github.com/ludovic111"><img src="https://github.com/ludovic111.png?size=160" width="80" alt="Ludovic Marie"><br><b>Ludovic Marie</b></a><br><sub>Founder</sub></td>
-  </tr>
-</table>
-
 <p align="center">
-  <sub>and everyone who has contributed</sub><br><br>
   <a href="https://github.com/horizon-rust/horizon/graphs/contributors">Everyone who has contributed to Horizon</a>
-</p>
-
-<p align="center">
-  <sub>Sponsored by</sub><br><br>
-  <a href="https://blacksmith.sh"><img src="docs/media/readme/blacksmith.png" alt="CI powered by Blacksmith" width="280" align="middle"></a>
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="https://coderabbit.link/horizon">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/coderabbit-dark.png">
-      <source media="(prefers-color-scheme: light)" srcset="docs/media/readme/coderabbit-light.png">
-      <img src="docs/media/readme/coderabbit-light.png" alt="Code reviews by CodeRabbit" width="260" align="middle">
-    </picture>
-  </a>
 </p>
 
 <p align="center">
   <a href="docs/native-client.md#run-from-a-checkout"><b>Build guide</b></a> ·
   <a href="docs/README.md"><b>Developer docs</b></a> ·
   <a href="CONTRIBUTING.md"><b>Contributing</b></a> ·
-  <a href="GOVERNANCE.md"><b>Governance</b></a> ·
-  <a href="https://opencollective.com/horizonrust"><b>Sponsor</b></a>
+  <a href="GOVERNANCE.md"><b>Governance</b></a>
 </p>
 
-<sub>Horizon is released under the [GNU LGPL, version 3 or later](LICENSE), for the project's original work. Code merged before the move from MIT stays available under the [MIT licence](LICENSES/MIT.txt). Dependencies keep their own licences, see the [notices](THIRD_PARTY_NOTICES.md). Founded by [Ludovic Marie](https://lu4ovic.com) and built by the Horizon Team and [its contributors](https://github.com/horizon-rust/horizon/graphs/contributors) (GitLab period: [credits](docs/gitlab-period-credits.md)). You can support it on [Open Collective](https://opencollective.com/horizonrust) (fiscally hosted by [Open Source Collective](https://opencollective.com/opensource)), where every income and expense is public.</sub>
+<sub>Horizon is released under the [GNU LGPL, version 3 or later](LICENSE), for the project's original work. Code merged before the move from MIT stays available under the [MIT licence](LICENSES/MIT.txt). Dependencies keep their own licences, see the [notices](THIRD_PARTY_NOTICES.md). Founded by [Ludovic Marie](https://lu4ovic.com) and built by the Horizon Team and [its contributors](https://github.com/horizon-rust/horizon/graphs/contributors) (GitLab period: [credits](docs/gitlab-period-credits.md)).</sub>
 
 <sub>NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT. Minecraft is a trademark of Mojang Synergies AB; its code and assets belong to Mojang and Microsoft under the [Minecraft EULA](https://www.minecraft.net/en-us/eula).</sub>
+
+</details>

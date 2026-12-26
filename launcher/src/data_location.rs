@@ -289,7 +289,7 @@ pub fn migrate_legacy_to_preferred() -> Option<String> {
         };
         return match commit(&bootstrap, &roots) {
             Ok(()) => Some(crate::i18n::trf(
-                "Horizon CN keeps its data on {path}.",
+                "horizonCE keeps its data on {path}.",
                 &[("path", &target.display().to_string())],
             )),
             Err(error) => Some(crate::i18n::trf(

@@ -705,8 +705,8 @@ fn page_after_startup(page: Page, data_folder_failed: bool) -> Page {
 fn menus() -> Vec<Menu> {
     vec![
         Menu {
-            name: "Horizon CN".into(),
-            items: vec![MenuItem::action(tr("Quit Horizon CN"), Quit)],
+            name: "horizonCE".into(),
+            items: vec![MenuItem::action(tr("Quit horizonCE"), Quit)],
             disabled: false,
         },
         Menu {
@@ -1124,10 +1124,10 @@ mod tests {
     #[test]
     fn the_app_menu_has_quit() {
         let menus = super::menus();
-        assert_eq!(menus[0].name, "Horizon CN");
+        assert_eq!(menus[0].name, "horizonCE");
         assert!(matches!(
             &menus[0].items[0],
-            gpui::MenuItem::Action { name, .. } if name == "Quit Horizon CN"
+            gpui::MenuItem::Action { name, .. } if name == "Quit horizonCE"
         ));
     }
 

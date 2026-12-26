@@ -275,7 +275,7 @@ impl Launcher {
                 .child(
                     shell::text(theme::night::TITLE, shell::c(n.ink))
                         .font_family(theme::DISPLAY_FONT)
-                        .child(tr("Horizon CN")),
+                        .child(tr("horizonCE")),
                 )
         });
         shell::sidebar_plate(&t)

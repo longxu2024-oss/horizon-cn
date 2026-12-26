@@ -202,6 +202,78 @@ fn download_with(
     Ok(())
 }
 
+/// 只下载资产索引里的语言文件：`pack.mcmeta`（语言列表）与 `minecraft/lang/*.json`（每种语言
+/// 的界面文字）。玩家的机器上没有 Minecraft、或者它的资产索引没被下载过时，游戏的界面就只有
+/// 客户端 jar 自带的英文，语言界面也只列得出英文；启动器自己把这几 MB 取进自己的 Minecraft
+/// 文件夹，`horizon-prepare languages` 再从那里复制进版本的资源。
+pub fn download_languages(
+    pins: &Pins,
+    dir: &Path,
+    jobs: usize,
+    fetch: Fetch,
+    cancel: &AtomicBool,
+    log: &dyn Fn(String),
+) -> Result<(), String> {
+    let v = &pins.version;
+    let manifest = dir.join("versions").join(v).join(format!("{v}.json"));
+    let manifest: Value = serde_json::from_slice(&fetch_manifest(pins, &manifest, fetch, log)?)
+        .map_err(|e| format!("{}: {e}", manifest.display()))?;
+    let asset = &manifest["assetIndex"];
+    let index = File {
+        url: text(asset, "url")?,
+        sha1: text(asset, "sha1")?,
+        size: asset["size"].as_u64(),
+        path: dir
+            .join("assets/indexes")
+            .join(relative(&format!("{}.json", text(asset, "id")?))?),
+    };
+    fetch_all(std::slice::from_ref(&index), 1, fetch, cancel, log)?;
+    let objects = language_objects(&read_json(&index.path)?, dir)?;
+    log(format!("Downloading the languages ({} files)", objects.len()));
+    // 和整套下载一样：偶尔断掉的连接重试两次，仍然失败的那一个记一行，其余照常。
+    let retrying = |url: &str| {
+        let mut got = fetch(url);
+        for _ in 0..2 {
+            if got.is_ok() {
+                break;
+            }
+            got = fetch(url);
+        }
+        got
+    };
+    fetch_each(&objects, jobs, &retrying, cancel, log, false)
+}
+
+/// 资产索引里与语言有关的对象：根上的 `pack.mcmeta` 与 `minecraft/lang/` 下的每一种语言。
+fn language_objects(index: &Value, dir: &Path) -> Result<Vec<File>, String> {
+    let objects = index["objects"]
+        .as_object()
+        .ok_or("The asset index has no objects")?;
+    let mut files = Vec::new();
+    for (name, object) in objects {
+        if name != "pack.mcmeta" && !name.starts_with("minecraft/lang/") {
+            continue;
+        }
+        let hash = object["hash"]
+            .as_str()
+            .ok_or_else(|| format!("Bad asset entry {name} in the asset index"))?;
+        if hash.len() != 40 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(format!("Bad asset hash {hash:?} in the asset index"));
+        }
+        let path = format!("{}/{hash}", &hash[..2]);
+        files.push(File {
+            url: format!("{OBJECTS}/{path}"),
+            sha1: hash.to_string(),
+            size: object["size"].as_u64(),
+            path: dir.join("assets/objects").join(path),
+        });
+    }
+    if files.is_empty() {
+        return Err("The asset index lists no language files".into());
+    }
+    Ok(files)
+}
+
 /// Mojang's name for this system in its Java runtime index.
 pub(crate) fn java_platform() -> Option<&'static str> {
     Some(match (std::env::consts::OS, std::env::consts::ARCH) {

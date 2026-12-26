@@ -112,6 +112,9 @@ fn run_launcher() {
     }
     // The GPU's texture limit, which caps the pictures made from disk (`picture_cache`).
     horizon_launcher::pictures::probe_gpu_limit();
+    // horizonCE 自己的更新：读 GitHub 上的 README 版本，比本机的新就问一句，同意就多线程分段
+    // 下载并把自己换掉（`github_update`）。命令行与测试构建不走这里，隔离运行也关掉它。
+    horizon_launcher::github_update::check_in_background();
     gpui_platform::application()
         .with_assets(blocks::Assets)
         // `move`: the closure owns `setup_window`; `run` wants it to outlive this frame.

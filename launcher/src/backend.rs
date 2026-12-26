@@ -1839,6 +1839,7 @@ pub(crate) fn reuse_prepared_for(tag: &str) {
     let about = crate::native_mods::about(tag);
     let tag = about.as_ref().map_or(tag, |about| about.base.as_str());
     reuse_prepared(&versions_dir(), tag);
+    refill_languages(tag);
     complete_assets(tag);
     forget_prepared();
     spawn_cache_preparation(tag);
@@ -1910,6 +1911,7 @@ pub fn reuse_prepared_everywhere() -> Vec<(String, String)> {
         // Here, on the start-up thread, and not in `complete_assets`, which Play also runs: a
         // download of thousands of files is not for the moment the game is waited for.
         refill_own_store(&tag);
+        refill_languages(&tag);
         complete_assets(&tag);
     }
     // A version this catch-up just supplied with resources gets the same background
@@ -2049,6 +2051,40 @@ fn refill_own_store(tag: &str) {
     let fetch = crate::downloads::install_metadata;
     if let Err(e) = download_for_owner(&pins, &own, &fetch, &|line| eprintln!("{line}")) {
         eprintln!("{tag}: the missing assets were not downloaded: {e}");
+    }
+}
+
+/// 准备好的版本缺少语言资源时（`assets/pack.mcmeta` 与 `assets/minecraft/lang/*.json`），从
+/// Mojang 自己的资产索引里只把语言文件下载到启动器自己的 Minecraft 文件夹，`complete_assets`
+/// 再从那里复制进版本。玩家的机器上没有 Minecraft 时，没人替它下载这些文件，游戏界面就只剩
+/// 客户端 jar 自带的英文，语言界面也只列得出英文——这里补上，一次启动只问一次。
+fn refill_languages(tag: &str) {
+    static ASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let resources = resources_at(&version_dir(tag));
+    if !prepare::missing_extras(&resources)
+        .iter()
+        .any(|(kind, _)| *kind == "languages")
+        || ASKED.swap(true, std::sync::atomic::Ordering::Relaxed)
+    {
+        return;
+    }
+    let Some(pins) = read_json(&version_dir(tag).join("research-lock.json"))
+        .and_then(|l| sources::Pins::read(&l))
+    else {
+        return;
+    };
+    let own = data_dir().join("minecraft");
+    let fetch = crate::downloads::install_metadata;
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    if let Err(e) = crate::mojang::download_languages(
+        &pins,
+        &own,
+        crate::mojang::JOBS,
+        &fetch,
+        &cancel,
+        &|line| eprintln!("{line}"),
+    ) {
+        eprintln!("{tag}: the languages were not downloaded: {e}");
     }
 }
 
@@ -8014,9 +8050,13 @@ pub fn {f}("
     #[test]
     fn links_fall_back_to_the_built_in_ones() {
         let defaults = Links::default();
-        assert_eq!(defaults.discord, "https://discord.gg/playhorizon");
-        assert_eq!(defaults.sponsor, "https://opencollective.com/horizonrust");
-        assert_eq!(defaults.website, "https://playhorizon.dev");
+        // horizonCE 没有社群与赞助入口：这两项默认为空，按钮随之隐藏。
+        assert_eq!(defaults.discord, "");
+        assert_eq!(defaults.sponsor, "");
+        assert_eq!(
+            defaults.website,
+            "https://github.com/longxu2024-oss/horizon-cn"
+        );
         assert_eq!(
             Links::parse(r#"{"roadmap":"https://example.org/tasks","docs":" "}"#),
             Links {

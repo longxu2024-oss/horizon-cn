@@ -1,6 +1,10 @@
 name: windows-exe
 # 只在 GitHub 的 Windows 运行器上把启动器编译成 EXE，并把产物挂到一个 Release 上，方便直接下载。
 # 与仓库自带的 launcher.yml 不同：这里只构建 Windows x64、不跑完整测试矩阵、不发布正式版本。
+#
+# 启动器的自动更新（launcher/src/github_update.rs）从
+# `releases/latest/download/horizon-launcher.exe` 取新版本，所以这里发布的必须是“最新正式版”：
+# 标签 `horizonce-v<Cargo.toml 里的 version>`，`prerelease: false`，`make_latest: true`。
 on:
   push:
     branches: [build-windows-exe]
@@ -34,7 +38,16 @@ jobs:
           workspaces: launcher
 
       - name: 编译
+        # HORIZON_LAUNCHER_VERSION 不设：`backend::VERSION` 用 Cargo.toml 的版本，
+        # 这样它和 README 顶部的 `<!-- horizonce-version: ... -->` 对得上。
         run: cargo build --release --locked
+
+      - name: 读版本号
+        id: version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "horizonCE $version"
 
       - name: 收集产物
         run: |
@@ -47,11 +60,16 @@ jobs:
           name: horizon-launcher-windows-x64
           path: windows-exe/
 
-      - name: 挂到 Release
+      - name: 发布到 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: windows-exe-${{ github.run_number }}
-          name: Horizon 启动器 Windows EXE #${{ github.run_number }}
-          body: 由提交 `${{ github.sha }}` 构建的 Windows x64 启动器。
+          tag_name: horizonce-v${{ steps.version.outputs.version }}
+          name: horizonCE ${{ steps.version.outputs.version }}
+          body: |
+            horizonCE ${{ steps.version.outputs.version }}（Windows x64）
+
+            点下面的 `horizon-launcher.exe` 下载，双击运行。启动器会自己检查有没有新版本。
+            由提交 `${{ github.sha }}` 在 GitHub Actions 上从源码构建。
           files: windows-exe/horizon-launcher.exe
-          prerelease: true
+          prerelease: false
+          make_latest: true

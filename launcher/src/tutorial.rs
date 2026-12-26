@@ -13,7 +13,7 @@ const STEPS: usize = 4;
 fn step(index: usize) -> (&'static str, &'static str) {
     match index {
         0 => (
-            "Welcome to Horizon CN",
+            "Welcome to horizonCE",
             "A Minecraft: Java Edition launcher written in Rust. Install a version, add mods, \
              and press Play — everything is here.",
         ),

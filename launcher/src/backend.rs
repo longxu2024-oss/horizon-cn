@@ -2099,6 +2099,17 @@ fn refill_languages(tag: &str) {
     let root = version_dir(tag);
     if let Err(e) = prepare::languages(&root, Some(&own), &|line| eprintln!("{tag}: {line}")) {
         eprintln!("{tag}: the languages were not copied in: {e}");
+        return;
+    }
+    // 游戏读的是打包好的 `horizon-data.bin`，里面没有刚复制进去的语言文件；它只对着
+    // `horizon-resources.json` 校验，而那份文件没变，所以不清掉这份缓存，语言列表还是只有英文。
+    // 和 `complete_assets` 一样删掉，下一次启动由游戏自己重新打包。
+    let data_file = resources.join(prepared_files::FILE_NAME);
+    match fs::remove_file(&data_file) {
+        Ok(()) => log(format!("{}: removed, the game will pack it again", data_file.display())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        // Windows 上游戏正开着时删不掉：下次启动前还会再试。
+        Err(e) => eprintln!("{}: not removed: {e}", data_file.display()),
     }
 }
 

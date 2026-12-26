@@ -1,0 +1,57 @@
+name: windows-x86
+# 试一下 32 位 Windows：用 i686-pc-windows-msvc 编启动器和游戏本体，只看能不能编过。
+# 两个包各自 continue-on-error，先拿到失败日志再决定要不要真做 32 位移植。
+on:
+  push:
+    branches: [build-windows-x86]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: bash
+    env:
+      RUSTFLAGS: ""
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: i686-pc-windows-msvc
+
+      - name: 缓存编译产物
+        uses: Swatinem/rust-cache@v2
+
+      - name: 编译启动器（x86）
+        id: launcher
+        continue-on-error: true
+        run: cargo build --release --locked --target i686-pc-windows-msvc --manifest-path launcher/Cargo.toml
+
+      - name: 编译游戏本体（x86）
+        id: game
+        continue-on-error: true
+        run: cargo build --release --locked --target i686-pc-windows-msvc -p horizon-client
+
+      - name: 汇总结果
+        run: |
+          echo "launcher: ${{ steps.launcher.outcome }}"
+          echo "game: ${{ steps.game.outcome }}"
+          mkdir -p x86
+          cp -v launcher/target/i686-pc-windows-msvc/release/horizon-launcher.exe x86/ 2>/dev/null || true
+          cp -v target/i686-pc-windows-msvc/release/horizon-client.exe x86/ 2>/dev/null || true
+          ls -l x86 || true
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: horizon-x86-attempt
+          path: x86/
+          if-no-files-found: warn

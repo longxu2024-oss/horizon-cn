@@ -766,8 +766,14 @@ impl Launcher {
                 continue;
             }
             foot = foot.child(
-                button(SharedString::from(id), icon, name.into(), false)
-                    .on_click(move |_, _, cx| cx.open_url(&url)),
+                button(SharedString::from(id), icon, name.into(), false).on_click(
+                    move |_, _, cx| {
+                        // 赞助没有网址：它的值就是内置的收款码。
+                        if !crate::sponsor::handled(&url) {
+                            cx.open_url(&url);
+                        }
+                    },
+                ),
             );
         }
         let settings_open = self.page == Page::Settings;

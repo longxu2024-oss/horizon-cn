@@ -204,7 +204,12 @@ impl Launcher {
                 )
                 .child(
                     ui::quiet_icon("sponsor", None, tr("Sponsor"), 36., &t)
-                        .on_click(move |_: &ClickEvent, _, cx| cx.open_url(&url)),
+                        .on_click(move |_: &ClickEvent, _, cx| {
+                            // 赞助没有网址：它的值就是内置的收款码。
+                            if !crate::sponsor::handled(&url) {
+                                cx.open_url(&url);
+                            }
+                        }),
                 )
         });
         let mut page = div().flex().flex_col().child(head).children(sponsor).child(

@@ -261,7 +261,12 @@ impl Launcher {
                         .bg(t.plate)
                         .on_click({
                             let url = self.links.sponsor.clone();
-                            move |_: &ClickEvent, _, cx| cx.open_url(&url)
+                            // 赞助没有网址：它的值就是内置的收款码。
+                            move |_: &ClickEvent, _, cx| {
+                                if !crate::sponsor::handled(&url) {
+                                    cx.open_url(&url);
+                                }
+                            }
                         }),
                 )
         });

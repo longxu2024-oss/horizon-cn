@@ -8075,9 +8075,9 @@ pub fn {f}("
     #[test]
     fn links_fall_back_to_the_built_in_ones() {
         let defaults = Links::default();
-        // horizonCE 没有社群与赞助入口：这两项默认为空，按钮随之隐藏。
+        // horizonCE 没有社群入口；赞助是启动器自带的一张收款码，不是网址。
         assert_eq!(defaults.discord, "");
-        assert_eq!(defaults.sponsor, "");
+        assert_eq!(defaults.sponsor, crate::sponsor::LINK);
         assert_eq!(
             defaults.website,
             "https://github.com/longxu2024-oss/horizon-cn"

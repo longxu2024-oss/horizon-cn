@@ -263,7 +263,7 @@ impl Launcher {
                             let url = self.links.sponsor.clone();
                             // 赞助没有网址：它的值就是内置的收款码。
                             move |_: &ClickEvent, _, cx| {
-                                if !crate::sponsor::handled(&url) {
+                                if !horizon_launcher::sponsor::handled(&url) {
                                     cx.open_url(&url);
                                 }
                             }

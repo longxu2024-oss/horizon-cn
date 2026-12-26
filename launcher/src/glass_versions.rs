@@ -206,7 +206,7 @@ impl Launcher {
                     ui::quiet_icon("sponsor", None, tr("Sponsor"), 36., &t)
                         .on_click(move |_: &ClickEvent, _, cx| {
                             // 赞助没有网址：它的值就是内置的收款码。
-                            if !crate::sponsor::handled(&url) {
+                            if !horizon_launcher::sponsor::handled(&url) {
                                 cx.open_url(&url);
                             }
                         }),

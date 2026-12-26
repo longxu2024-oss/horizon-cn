@@ -212,7 +212,7 @@ impl Launcher {
                     )
                     .on_click(move |_, _, cx| {
                         // 赞助没有网址：它的值就是内置的收款码。
-                        if !crate::sponsor::handled(&url) {
+                        if !horizon_launcher::sponsor::handled(&url) {
                             cx.open_url(&url);
                         }
                     }),

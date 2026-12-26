@@ -1,11 +1,12 @@
 //! horizonCE 自己的更新：读 GitHub 上 README 里的版本标记，比本机的新就问一句，然后从
-//! GitHub Releases 多线程分段下载启动器，再把正在运行的 EXE 换掉并重启。
+//! GitHub Releases 下载启动器，再把正在运行的 EXE 换掉并重启。
 //!
-//! GitHub 在国内常常很慢，所以每个请求都先直连，失败再走 GitHub 加速镜像（gh-proxy 一类）；
-//! 下载按 HTTP Range 切成几段并行，和 Ghost Downloader 的做法一样。`HORIZON_LAUNCHER_NO_SELF_UPDATE`
-//! 和开发构建都不跑它（[`crate::backend::self_update_allowed`]）。
+//! 下载照 Ghost Downloader 的做法：先把每个候选线路（直连与 GitHub 加速镜像）同时试一下，
+//! 用最先答应的那条，再把文件按 HTTP Range 切成几段并行取，每段直接写到自己那一段的偏移上，
+//! 内存里只留一段。某一段失败时它自己换别的镜像重来。
+//! `HORIZON_LAUNCHER_NO_SELF_UPDATE` 和开发构建都不跑它（[`crate::backend::self_update_allowed`]）。
 use std::fs;
-use std::io::{Read, Write};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -17,16 +18,21 @@ const BRANCH: &str = "main";
 const MARKER: &str = "<!-- horizonce-version:";
 /// Release 上启动器的文件名。
 const ASSET: &str = "horizon-launcher.exe";
-/// GitHub 加速镜像：前缀 + 完整 URL（gh-proxy 这一类）。
-const MIRRORS: [&str; 3] = [
+/// GitHub 加速镜像：前缀 + 完整 URL（gh-proxy 这一类），和 Ghost Downloader 用的是同一批。
+const MIRRORS: [&str; 6] = [
     "https://gh-proxy.com/",
     "https://ghfast.top/",
     "https://ghproxy.net/",
+    "https://github.moeyy.xyz/",
+    "https://ghproxy.cc/",
+    "https://gh.llkk.cc/",
 ];
 /// 分段下载的线程数：小文件不值得切太多段。
 const THREADS: usize = 8;
 /// 一段小于这个大小就没有意义，少开几个线程。
 const LEAST_SEGMENT: u64 = 256 * 1024;
+/// 测速时等多久（秒）：到点还没人答就用直连。
+const PROBE_WAIT: u64 = 6;
 
 /// README 在 GitHub 上的地址。
 fn readme_url() -> String {
@@ -47,6 +53,23 @@ fn agent() -> &'static ureq::Agent {
             .timeout_connect(Duration::from_secs(15))
             .build()
     })
+}
+
+/// 测速用的代理：很快就放弃，免得一条不通的镜像拖住选线。
+fn probe_agent() -> &'static ureq::Agent {
+    static AGENT: std::sync::OnceLock<ureq::Agent> = std::sync::OnceLock::new();
+    AGENT.get_or_init(|| {
+        ureq::AgentBuilder::new()
+            .timeout(Duration::from_secs(PROBE_WAIT))
+            .timeout_connect(Duration::from_secs(PROBE_WAIT))
+            .build()
+    })
+}
+
+/// 直连的地址，然后是每个镜像的地址。
+fn candidates(url: &str) -> impl Iterator<Item = String> + '_ {
+    std::iter::once(url.to_owned())
+        .chain(MIRRORS.iter().map(move |mirror| format!("{mirror}{url}")))
 }
 
 /// 先直连，再逐个镜像；返回第一个成功的响应体。
@@ -70,10 +93,36 @@ fn get(url: &str) -> Result<Vec<u8>, String> {
     Err(last)
 }
 
-/// 直连的地址，然后是每个镜像的地址。
-fn candidates(url: &str) -> impl Iterator<Item = String> + '_ {
-    std::iter::once(url.to_owned())
-        .chain(MIRRORS.iter().map(move |mirror| format!("{mirror}{url}")))
+/// 同时试直连和每个镜像，用最先答应的一条（Ghost Downloader 的测速选线）；都不答就用直连。
+fn fastest(url: &str) -> String {
+    let all: Vec<String> = candidates(url).collect();
+    let (ready, answered) = std::sync::mpsc::channel();
+    let mut probing = 0;
+    for full in &all {
+        let full = full.clone();
+        let ready = ready.clone();
+        let spawned = std::thread::Builder::new()
+            .name("horizonCE speed test".into())
+            .spawn(move || {
+                if probe_agent()
+                    .get(&full)
+                    .set("Range", "bytes=0-0")
+                    .call()
+                    .is_ok()
+                {
+                    let _ = ready.send(full);
+                }
+            });
+        if spawned.is_ok() {
+            probing += 1;
+        }
+    }
+    if probing == 0 {
+        return all[0].clone();
+    }
+    answered
+        .recv_timeout(Duration::from_secs(PROBE_WAIT))
+        .unwrap_or_else(|_| all[0].clone())
 }
 
 /// README 里写的版本，没有就是 None。
@@ -111,14 +160,12 @@ pub fn latest_version() -> Option<String> {
 }
 
 /// 文件的总字节数；镜像若不理 `Range`，就用 `Content-Length`。
-fn content_length(url: &str) -> Result<u64, String> {
+fn content_length(url: &str, base: &str) -> Result<u64, String> {
     let mut last = String::new();
-    for full in candidates(url) {
-        let Ok(response) = agent()
-            .get(&full)
-            .set("Range", "bytes=0-0")
-            .call()
-        else {
+    for full in std::iter::once(base.to_owned())
+        .chain(candidates(url).filter(|full| full != base))
+    {
+        let Ok(response) = agent().get(&full).set("Range", "bytes=0-0").call() else {
             last = format!("{full}: no answer");
             continue;
         };
@@ -142,14 +189,14 @@ fn content_length(url: &str) -> Result<u64, String> {
     Err(last)
 }
 
-/// 一段字节；直连失败换镜像，整段必须到齐。
-fn segment(url: &str, from: u64, to: u64) -> Result<Vec<u8>, String> {
+/// 一段字节；这条线路失败就换别的镜像，整段必须到齐。
+fn segment(url: &str, base: &str, from: u64, to: u64) -> Result<Vec<u8>, String> {
     let wanted = (to - from + 1) as usize;
     let mut last = String::new();
-    for full in candidates(url) {
-        let request = agent()
-            .get(&full)
-            .set("Range", &format!("bytes={from}-{to}"));
+    for full in std::iter::once(base.to_owned())
+        .chain(candidates(url).filter(|full| full != base))
+    {
+        let request = agent().get(&full).set("Range", &format!("bytes={from}-{to}"));
         let Ok(response) = request.call() else {
             last = format!("{full}: no answer");
             continue;
@@ -167,22 +214,47 @@ fn segment(url: &str, from: u64, to: u64) -> Result<Vec<u8>, String> {
     Err(last)
 }
 
-/// 多线程分段下载到 `dest`，返回写下的字节数。
-fn download(url: &str, dest: &Path) -> Result<u64, String> {
-    let total = content_length(url)?;
+/// 把 `total` 字节切成几段，从后往前留空，正好盖住每一字节。
+fn segments(total: u64) -> Vec<(u64, u64)> {
     let threads = ((total / LEAST_SEGMENT).max(1) as usize).min(THREADS);
     let each = total.div_ceil(threads as u64);
-    let parts: Vec<Result<Vec<u8>, String>> = std::thread::scope(|scope| {
-        let handles: Vec<_> = (0..threads)
-            .map(|index| {
-                let from = index as u64 * each;
-                let to = ((index as u64 + 1) * each - 1).min(total - 1);
+    (0..threads)
+        .map(|index| {
+            let from = index as u64 * each;
+            let to = ((index as u64 + 1) * each - 1).min(total.saturating_sub(1));
+            (from, to)
+        })
+        .filter(|(from, to)| from <= to)
+        .collect()
+}
+
+/// 多线程分段下载到 `dest`，返回写下的字节数。
+fn download(url: &str, dest: &Path) -> Result<u64, String> {
+    let base = fastest(url);
+    let total = content_length(url, &base)?;
+    let file = fs::File::create(dest).map_err(|e| format!("{}: {e}", dest.display()))?;
+    file.set_len(total)
+        .map_err(|e| format!("{}: {e}", dest.display()))?;
+    drop(file);
+    let parts = segments(total);
+    let written: Vec<Result<(), String>> = std::thread::scope(|scope| {
+        let handles: Vec<_> = parts
+            .iter()
+            .map(|(from, to)| {
+                let (from, to) = (*from, *to);
+                let base = base.clone();
                 scope.spawn(move || {
-                    if from > to {
-                        Ok(Vec::new())
-                    } else {
-                        segment(url, from, to)
-                    }
+                    let bytes = segment(url, &base, from, to)?;
+                    // 每段自己开一个句柄写自己的偏移：内存里只放这一段，也不用锁。
+                    let mut file = fs::OpenOptions::new()
+                        .write(true)
+                        .open(dest)
+                        .map_err(|e| format!("{}: {e}", dest.display()))?;
+                    file.seek(SeekFrom::Start(from))
+                        .map_err(|e| format!("{}: {e}", dest.display()))?;
+                    file.write_all(&bytes)
+                        .map_err(|e| format!("{}: {e}", dest.display()))?;
+                    Ok(())
                 })
             })
             .collect();
@@ -195,13 +267,9 @@ fn download(url: &str, dest: &Path) -> Result<u64, String> {
             })
             .collect()
     });
-    let mut file = fs::File::create(dest).map_err(|e| format!("{}: {e}", dest.display()))?;
-    for part in parts {
-        file.write_all(&part?)
-            .map_err(|e| format!("{}: {e}", dest.display()))?;
+    for part in written {
+        part?;
     }
-    file.flush().map_err(|e| format!("{}: {e}", dest.display()))?;
-    drop(file);
     let length = fs::metadata(dest)
         .map_err(|e| format!("{}: {e}", dest.display()))?
         .len();
@@ -226,7 +294,7 @@ fn take_over(new: &Path) -> Result<(), String> {
         let _ = fs::rename(&retired, &current);
         return Err(format!("{}: {e}", current.display()));
     }
-    // 新启动器在下次启动时把它删掉（`backend::remove_replaced_binaries`），这里先不管它。
+    // 新启动器在下次启动时把它删掉（`check_in_background`），这里先不管它。
     std::process::Command::new(&current)
         .spawn()
         .map_err(|e| format!("{}: {e}", current.display()))?;
@@ -289,9 +357,7 @@ pub fn update_now(current: &str) -> Result<bool, String> {
     if !is_newer(&remote, current) {
         return Ok(false);
     }
-    let question = format!(
-        "发现新版本 horizonCE {remote}（当前 {current}）。\n\n现在下载并更新吗？"
-    );
+    let question = format!("发现新版本 horizonCE {remote}（当前 {current}）。\n\n现在下载并更新吗？");
     if !ask(&question) {
         return Ok(false);
     }
@@ -301,7 +367,9 @@ pub fn update_now(current: &str) -> Result<bool, String> {
     let staged = current_exe.with_file_name("horizon-launcher.new.exe");
     if let Err(e) = download(&url, &staged) {
         let _ = fs::remove_file(&staged);
-        tell(&format!("更新下载失败：{e}\n\n可以到 GitHub 的 Releases 页面手动下载。"));
+        tell(&format!(
+            "更新下载失败：{e}\n\n可以到 GitHub 的 Releases 页面手动下载。"
+        ));
         return Err(e);
     }
     if let Err(e) = take_over(&staged) {
@@ -339,7 +407,6 @@ pub fn check_in_background() {
     }
 }
 
-/// 更新文件被换下来后在旁边留下的名字，下次启动时删掉用。
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -370,5 +437,28 @@ mod tests {
         assert_eq!(urls.len(), MIRRORS.len() + 1);
         assert_eq!(urls[0], "https://github.com/a/b");
         assert!(urls[1].ends_with("https://github.com/a/b"));
+    }
+
+    #[test]
+    fn the_segments_cover_the_file_once() {
+        for total in [1, 2, 255 * 1024, 8 * 1024 * 1024, 83_308_544] {
+            let parts = segments(total);
+            assert_eq!(parts.first().map(|(from, _)| *from), Some(0), "{total}");
+            assert_eq!(
+                parts.last().map(|(_, to)| *to),
+                Some(total - 1),
+                "{total}: 最后一段要到文件末尾"
+            );
+            for pair in parts.windows(2) {
+                assert_eq!(
+                    pair[0].1 + 1,
+                    pair[1].0,
+                    "{total}: 段落要严丝合缝，不重不漏"
+                );
+            }
+            assert!(parts.len() <= THREADS, "{total}");
+        }
+        // 小文件不开那么多线程。
+        assert_eq!(segments(1024).len(), 1);
     }
 }

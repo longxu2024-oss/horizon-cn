@@ -1,6 +1,6 @@
 # horizonCE
 
-<!-- horizonce-version: 1.0.0 -->
+<!-- horizonce-version: 1.0.1 -->
 
 <p align="center">
   <b>Minecraft: Java Edition 启动器 · 中文本地化分支</b><br>

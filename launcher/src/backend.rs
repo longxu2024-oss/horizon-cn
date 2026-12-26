@@ -8080,7 +8080,7 @@ pub fn {f}("
         assert_eq!(defaults.sponsor, crate::sponsor::LINK);
         assert_eq!(
             defaults.website,
-            "https://github.com/longxu2024-oss/horizon-cn"
+            "https://github.com/longxu2024-oss/Horizon-CE"
         );
         assert_eq!(
             Links::parse(r#"{"roadmap":"https://example.org/tasks","docs":" "}"#),

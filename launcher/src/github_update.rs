@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// 仓库：README 与 Releases 都在这里。
-const REPO: &str = "longxu2024-oss/horizon-cn";
+const REPO: &str = "longxu2024-oss/Horizon-CE";
 /// 读 README 的分支。
 const BRANCH: &str = "main";
 /// README 里的版本标记（`<!-- horizonce-version: 1.0.0 -->`）。

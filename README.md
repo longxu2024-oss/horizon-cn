@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/longxu2024-oss/horizon-cn/releases/latest">
+  <a href="https://github.com/longxu2024-oss/Horizon-CE/releases/latest">
     <img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-horizonCE%20for%20Windows%20x64-2ea44f?style=for-the-badge&logo=windows&logoColor=white" alt="下载 horizonCE for Windows x64" height="56">
   </a>
 </p>

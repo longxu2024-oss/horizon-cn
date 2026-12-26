@@ -1,0 +1,52 @@
+name: windows-game
+# 只为诊断打一份带日志的游戏本体：GitHub 的 Windows 运行器上编译 horizon-client.exe，
+# 挂到 Release 上方便下载替换本机的那一份。不做打包、不跑测试。
+on:
+  push:
+    branches: [build-windows-game]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: bash
+    env:
+      RUSTFLAGS: ""
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: 缓存编译产物
+        uses: Swatinem/rust-cache@v2
+
+      - name: 编译游戏本体
+        run: cargo build --profile fast -p horizon-client --locked
+
+      - name: 收集产物
+        run: |
+          mkdir -p game-exe
+          cp target/fast/horizon-client.exe game-exe/
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: horizon-client-windows-x64
+          path: game-exe/
+
+      - name: 挂到 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: game-${{ github.run_number }}
+          name: horizonCE 诊断构建 #${{ github.run_number }}
+          body: 带语言诊断日志的 `horizon-client.exe`，由提交 `${{ github.sha }}` 构建。
+          files: game-exe/horizon-client.exe
+          prerelease: true

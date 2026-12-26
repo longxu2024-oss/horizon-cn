@@ -112,6 +112,7 @@ impl StartupMenu {
         additional_data: Arc<[Arc<horizon_client::datapack::DataPack>]>,
         splashes: &str,
     ) {
+        log::warn!("Horizon: menu resource root {}", root.display());
         horizon_client::ui::load_metadata(
             &horizon_assets::resource_source::ResourceSource::directory(root.to_path_buf()),
         );

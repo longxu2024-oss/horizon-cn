@@ -2490,6 +2490,7 @@ dependencies = [
  "horizon-assets",
  "horizon-core",
  "horizon-world",
+ "log",
  "serde_json",
 ]
 
